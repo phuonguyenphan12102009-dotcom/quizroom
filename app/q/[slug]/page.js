@@ -8,10 +8,19 @@ export default function Take({ params }) {
   const [run, setRun] = useState(null); // {attemptId,name,startedAt,answers}
   const [res, setRes] = useState(null); const [now, setNow] = useState(Date.now()); const sent = useRef(false);
   useEffect(() => {
-    api('/api/exams/' + slug).then(setEx).catch((e) => setErr(e.message));
-    try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { setRun(s.run); setRes(s.res); } } catch {}
+    api('/api/exams/' + slug).then((d) => {
+      setEx(d);
+      // Chỉ khôi phục bài ĐANG làm dở (tránh mất bài khi F5). Bài đã nộp hoặc hết giờ thì bỏ, mỗi lần mở link là một lần làm mới.
+      try {
+        const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+        if (s && s.run && !s.res) {
+          const lim = d.time_limit_min ? d.time_limit_min * 60000 : 0;
+          if (!lim || Date.now() - new Date(s.run.startedAt).getTime() < lim) setRun(s.run); else localStorage.removeItem(KEY);
+        } else if (s) localStorage.removeItem(KEY);
+      } catch {}
+    }).catch((e) => setErr(e.message));
   }, [slug]);
-  useEffect(() => { try { if (run) localStorage.setItem(KEY, JSON.stringify({ run, res })); } catch {} }, [run, res]); // tự lưu nháp
+  useEffect(() => { try { if (run && !res) localStorage.setItem(KEY, JSON.stringify({ run, res: null })); else if (res) localStorage.removeItem(KEY); } catch {} }, [run, res]); // tự lưu nháp khi đang làm, nộp xong thì xóa
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const sh = { questions: !!ex?.shuffle_questions, options: !!ex?.shuffle_options }; // admin bật/tắt trong trang sửa đề
   const qs = useMemo(() => (ex ? shuffleExam(ex.questions, run?.attemptId, sh) : []), [ex, run?.attemptId]);
@@ -25,6 +34,7 @@ export default function Take({ params }) {
     try { setRes(await api(`/api/exams/${slug}/submit`, { method: 'POST', body: { attemptId: run.attemptId, answers: run.answers } })); } catch (e) { setErr(e.message); sent.current = false; }
   };
   useEffect(() => { if (run && !res && limit && left <= 0) submit(true); }, [left]);
+  const again = () => { try { localStorage.removeItem(KEY); } catch {} sent.current = false; setRes(null); setRun(null); setErr(''); window.scrollTo(0, 0); }; // bắt đầu bài mới
   const set = (id, v) => setRun((r) => ({ ...r, answers: { ...r.answers, [id]: v } }));
   const shell = (side, children) => <div className="frame solo"><main className="main">{children}</main><aside className="panel">{side}</aside></div>;
   if (err && !ex) return <div className="center"><h1>Không mở được đề</h1><p className="err">{err}</p></div>;
@@ -33,8 +43,9 @@ export default function Take({ params }) {
   const Ring = <svg width="150" height="150" viewBox="0 0 120 120" role="img" aria-label={`Đã trả lời ${answered}/${total}`}><circle cx="60" cy="60" r="52" fill="none" stroke="#ffffff44" strokeWidth="10" />
     <circle cx="60" cy="60" r="52" fill="none" stroke="#ffc857" strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 60 60)" /><text x="60" y="66" textAnchor="middle" fontSize="22" fontWeight="700" fill="#fff">{answered}/{total}</text></svg>;
 
-  if (res) return shell(<><b>{run.name}</b>{Ring}<div className="timer">{res.score}/10</div><span>{res.correct}/{res.total} câu đúng hoàn toàn</span></>, <>
+  if (res) return shell(<><b>{run.name}</b>{Ring}<div className="timer">{res.score}/10</div><span>{res.correct}/{res.total} câu đúng hoàn toàn</span><button className="btn" onClick={again}>Làm lại bài</button></>, <>
     <h1>Kết quả: {ex.title}</h1>
+    <div className="row" style={{ marginBottom: 12 }}><button className="btn" onClick={again}>Làm lại bài</button><span className="muted">Làm lại sẽ tạo bài mới, điểm các lần trước vẫn được lưu.</span></div>
     <div className="tiles"><div className="tile peach"><b>{res.score}</b><span>Điểm (thang 10)</span></div><div className="tile sage"><b>{res.correct}/{res.total}</b><span>Câu đúng</span></div></div>
     {shuffleExam(res.review, run.attemptId, sh).map((q, i) => { const s = res.perQ[q.id]; return (<div key={q.id} className="card"><div className="row"><b>Câu {i + 1}</b><span className={'pill' + (s === 1 ? '' : s > 0 ? ' warn' : ' bad')}>{s === 1 ? 'Đúng' : s > 0 ? 'Đúng một phần' : 'Sai'}</span></div>
       <p>{q.text}</p>{q.items && q.items.map((it) => <p key={it.k} className="muted">{it.d}) {it.text}</p>)}{q.options && q.options.map((o) => <p key={o.k} className="muted">{o.d}. {o.text}</p>)}
