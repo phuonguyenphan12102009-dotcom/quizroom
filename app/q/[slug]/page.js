@@ -13,10 +13,11 @@ export default function Take({ params }) {
   }, [slug]);
   useEffect(() => { try { if (run) localStorage.setItem(KEY, JSON.stringify({ run, res })); } catch {} }, [run, res]); // tự lưu nháp
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  const qs = useMemo(() => (ex ? shuffleExam(ex.questions, run?.attemptId) : []), [ex, run?.attemptId]); // trộn câu và đáp án theo từng bài làm
+  const sh = { questions: !!ex?.shuffle_questions, options: !!ex?.shuffle_options }; // admin bật/tắt trong trang sửa đề
+  const qs = useMemo(() => (ex ? shuffleExam(ex.questions, run?.attemptId, sh) : []), [ex, run?.attemptId]);
   const total = ex?.questions.length || 0, limit = ex?.time_limit_min ? ex.time_limit_min * 60000 : 0;
   const started = run ? new Date(run.startedAt).getTime() : 0, left = limit ? started + limit - now : 0;
-  const answered = run ? ex.questions.filter((q) => { const a = run.answers[q.id]; return q.type === 'tfm' ? a && Object.keys(a).length === q.items.length : a !== undefined; }).length : 0;
+  const answered = run && ex ? ex.questions.filter((q) => { const a = run.answers[q.id]; return q.type === 'tfm' ? a && Object.keys(a).length === q.items.length : a !== undefined; }).length : 0;
   const start = async () => { try { const d = await api(`/api/exams/${slug}/start`, { method: 'POST', body: { name } }); setRun({ ...d, answers: {} }); } catch (e) { setErr(e.message); } };
   const submit = async (force) => {
     if (sent.current) return; if (!force && answered < total && !confirm(`Bạn còn ${total - answered} câu chưa trả lời. Nộp bài ngay?`)) return;
@@ -35,7 +36,7 @@ export default function Take({ params }) {
   if (res) return shell(<><b>{run.name}</b>{Ring}<div className="timer">{res.score}/10</div><span>{res.correct}/{res.total} câu đúng hoàn toàn</span></>, <>
     <h1>Kết quả: {ex.title}</h1>
     <div className="tiles"><div className="tile peach"><b>{res.score}</b><span>Điểm (thang 10)</span></div><div className="tile sage"><b>{res.correct}/{res.total}</b><span>Câu đúng</span></div></div>
-    {shuffleExam(res.review, run.attemptId).map((q, i) => { const s = res.perQ[q.id]; return (<div key={q.id} className="card"><div className="row"><b>Câu {i + 1}</b><span className={'pill' + (s === 1 ? '' : s > 0 ? ' warn' : ' bad')}>{s === 1 ? 'Đúng' : s > 0 ? 'Đúng một phần' : 'Sai'}</span></div>
+    {shuffleExam(res.review, run.attemptId, sh).map((q, i) => { const s = res.perQ[q.id]; return (<div key={q.id} className="card"><div className="row"><b>Câu {i + 1}</b><span className={'pill' + (s === 1 ? '' : s > 0 ? ' warn' : ' bad')}>{s === 1 ? 'Đúng' : s > 0 ? 'Đúng một phần' : 'Sai'}</span></div>
       <p>{q.text}</p>{q.items && q.items.map((it) => <p key={it.k} className="muted">{it.d}) {it.text}</p>)}{q.options && q.options.map((o) => <p key={o.k} className="muted">{o.d}. {o.text}</p>)}
       <p>Bạn chọn: <b>{fmtAnsV(q, res.answers[q.id])}</b> &nbsp; Đáp án đúng: <b>{fmtKeyV(q)}</b></p>{q.explanation && <p className="muted">Giải thích: {q.explanation}</p>}</div>); })}
   </>);

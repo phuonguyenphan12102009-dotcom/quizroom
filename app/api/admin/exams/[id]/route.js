@@ -12,7 +12,7 @@ export async function PUT(req, { params }) {
   const p = await params;
   if (!(await isAdmin())) return unauthorized();
   const { regrade, ...b } = await req.json();
-  const allowed = ['title', 'description', 'status', 'time_limit_min', 'show_explanations', 'questions', 'category', 'listed'];
+  const allowed = ['title', 'description', 'status', 'time_limit_min', 'show_explanations', 'questions', 'category', 'listed', 'shuffle_questions', 'shuffle_options'];
   const patch = Object.fromEntries(Object.entries(b).filter(([k]) => allowed.includes(k))); patch.updated_at = new Date().toISOString();
   const { data, error } = await db.from('exams').update(patch).eq('id', p.id).select().single();
   if (error) return Response.json({ error: error.message }, { status: 500 });

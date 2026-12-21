@@ -18,7 +18,7 @@ export async function POST(req) {
   if (!b.title?.trim()) return Response.json({ error: 'Hãy nhập tên đề thi.' }, { status: 400 });
   if (!b.questions?.length) return Response.json({ error: 'Đề cần ít nhất 1 câu hỏi.' }, { status: 400 });
   const { data, error } = await db.from('exams').insert({ slug: crypto.randomBytes(4).toString('hex'), title: b.title.trim(), description: b.description || '', category: (b.category || '').trim(), listed: b.listed !== false,
-    status: b.status || 'open', time_limit_min: b.time_limit_min || null, show_explanations: b.show_explanations !== false, questions: b.questions }).select().single();
+    status: b.status || 'open', time_limit_min: b.time_limit_min || null, show_explanations: b.show_explanations !== false, shuffle_questions: !!b.shuffle_questions, shuffle_options: !!b.shuffle_options, questions: b.questions }).select().single();
   if (error) return Response.json({ error: error.message }, { status: 500 });
   return Response.json(data);
 }

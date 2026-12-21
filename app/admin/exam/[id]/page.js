@@ -29,7 +29,7 @@ function QEditor({ q, i, up, del }) {
 
 function Editor({ id }) {
   const isNew = id === 'new';
-  const [e, setE] = useState({ title: '', description: '', status: 'open', category: '', listed: true, time_limit_min: '', show_explanations: true, questions: [] });
+  const [e, setE] = useState({ title: '', description: '', status: 'open', category: '', listed: true, time_limit_min: '', show_explanations: true, shuffle_questions: true, shuffle_options: true, questions: [] });
   const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [regrade, setRegrade] = useState(true); const [slug, setSlug] = useState('');
   useEffect(() => { if (!isNew) api('/api/admin/exams/' + id).then((d) => { setE({ ...d, time_limit_min: d.time_limit_min || '' }); setSlug(d.slug); }).catch((x) => setErr(x.message)); }, [id]);
   const upQ = (i, q) => setE((s) => ({ ...s, questions: s.questions.map((x, n) => n === i ? q : x) }));
@@ -65,7 +65,9 @@ function Editor({ id }) {
       <div><label className="f" htmlFor="st">Trạng thái</label><select id="st" value={e.status} onChange={(x) => setE({ ...e, status: x.target.value })}><option value="open">Mở</option><option value="closed">Đóng</option></select></div>
       <div><label className="f" htmlFor="cg">Phân loại (ví dụ: Toán 12)</label><input id="cg" className="input" value={e.category || ''} onChange={(x) => setE({ ...e, category: x.target.value })} /></div>
       <label className="row" style={{ marginTop: 24 }}><input type="checkbox" checked={e.listed !== false} onChange={(x) => setE({ ...e, listed: x.target.checked })} />Hiện trên trang chủ</label>
-      <label className="row" style={{ marginTop: 24 }}><input type="checkbox" checked={e.show_explanations} onChange={(x) => setE({ ...e, show_explanations: x.target.checked })} />Hiện giải thích sau khi nộp</label></div>
+      <label className="row" style={{ marginTop: 24 }}><input type="checkbox" checked={e.show_explanations} onChange={(x) => setE({ ...e, show_explanations: x.target.checked })} />Hiện giải thích sau khi nộp</label>
+      <label className="row" style={{ marginTop: 24 }}><input type="checkbox" checked={!!e.shuffle_questions} onChange={(x) => setE({ ...e, shuffle_questions: x.target.checked })} />Trộn thứ tự câu hỏi</label>
+      <label className="row" style={{ marginTop: 24 }}><input type="checkbox" checked={!!e.shuffle_options} onChange={(x) => setE({ ...e, shuffle_options: x.target.checked })} />Trộn đáp án (A, B, C, D)</label></div>
     <h2 style={{ marginTop: 26 }}>Câu hỏi ({e.questions.length})</h2>
     {!e.questions.length && <div className="empty"><b>Chưa có câu hỏi</b><p className="muted">Tải file lên hoặc thêm câu bằng các nút bên dưới.</p></div>}
     {e.questions.map((q, i) => <QEditor key={q.id} q={q} i={i} up={(v) => upQ(i, v)} del={() => setE({ ...e, questions: e.questions.filter((_, n) => n !== i) })} />)}
